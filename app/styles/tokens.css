@@ -1,0 +1,130 @@
+/* tokens.css — MondFx design tokens. Do not edit values without design approval. */
+
+:root {
+  /* ─── Surface ──────────────────────────────────── */
+  --bg:           #FFFFFF;
+  --bg-elev:      #FFFFFF;   /* card / panel surface */
+  --bg-muted:     #F7F7F6;   /* subtle section / row hover */
+  --bg-deep:      #EEEEEC;   /* deeper section background */
+
+  /* ─── Foreground ───────────────────────────────── */
+  --fg:           #1F2326;   /* primary text */
+  --fg-soft:      #4A4F54;   /* secondary text */
+  --fg-muted:     #8A8E92;   /* tertiary / placeholder */
+
+  /* ─── Lines ────────────────────────────────────── */
+  --line:         #D6D7D5;
+  --line-strong:  #B8BAB7;
+
+  /* ─── Brand accent (red) ───────────────────────── */
+  --accent:       #EF3200;   /* primary brand */
+  --accent-ink:   #D2001B;   /* hover / pressed / deeper red */
+  --accent-soft:  #FDEBE5;   /* very pale red wash */
+  --accent-tint:  #FDEBE5;
+  --accent-tint-2:#FAD5C9;
+  --accent-glow:  rgba(239, 50, 0, 0.18);
+
+  /* ─── Finance semantic (gains / losses) ────────── */
+  --bull:         #16A34A;   /* gains, up-tick */
+  --bear:         #D2001B;   /* losses, down-tick (= accent-ink) */
+
+  /* ─── Status (info / warn / danger / success) ──── */
+  --info:         #2563EB;
+  --info-soft:    #EAF1FF;
+  --warn:         #B45309;
+  --warn-soft:    #FFF4E0;
+  --danger:       #D2001B;   /* uses brand red */
+  --danger-soft:  #FDEBE5;
+  --success:      #16A34A;   /* matches bull */
+  --success-soft: #E8F5EC;
+
+  /* ─── Typography ───────────────────────────────── */
+  --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-body:    var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono:    var(--font-jetbrains-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* ─── Radius ───────────────────────────────────── */
+  --radius-xs:  4px;
+  --radius-sm:  8px;
+  --radius-md:  12px;
+  --radius-lg:  18px;
+  --radius-xl:  28px;
+  --radius-pill: 999px;
+
+  /* ─── Spacing rhythm (page-level) ──────────────── */
+  --container:  1320px;
+  --gutter:     clamp(20px, 4vw, 48px);
+  --section-y:  clamp(72px, 10vw, 140px);
+
+  /* ─── Shadows ──────────────────────────────────── */
+  --shadow-sm: 0 1px 2px rgba(15,17,19,0.04), 0 0 0 1px rgba(15,17,19,0.04);
+  --shadow-md: 0 4px 16px rgba(15,17,19,0.06), 0 0 0 1px rgba(15,17,19,0.05);
+  --shadow-lg: 0 24px 60px -20px rgba(15,17,19,0.18), 0 0 0 1px rgba(15,17,19,0.05);
+
+  /* ─── Z-index layers ───────────────────────────── */
+  --z-sticky:   100;
+  --z-drawer:   200;
+  --z-modal:    300;
+  --z-toast:    400;
+  --z-tooltip:  500;
+}
+
+[data-theme="dark"] {
+  --bg:           #1A1C1E;
+  --bg-elev:      #232629;
+  --bg-muted:     #2A2D30;
+  --bg-deep:      #131517;
+  --fg:           #FFFFFF;
+  --fg-soft:      #D6D7D5;
+  --fg-muted:     #8A8E92;
+  --line:         #3A3D40;
+  --line-strong:  #4A4F54;
+
+  --accent:       #FF4A1F;
+  --accent-ink:   #FF6B45;
+  --accent-soft:  #3A1A12;
+  --accent-tint:  #3A1A12;
+  --accent-tint-2:#4A1E14;
+  --accent-glow:  rgba(255, 74, 31, 0.25);
+
+  --bull:         #22C55E;
+  --bear:         #FF4A1F;
+
+  --info:         #60A5FA;
+  --info-soft:    #1B2A44;
+  --warn:         #F59E0B;
+  --warn-soft:    #3B2A0F;
+  --danger:       #FF4A1F;
+  --danger-soft:  #3A1A12;
+  --success:      #22C55E;
+  --success-soft: #11281A;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.30), 0 0 0 1px rgba(255,255,255,0.04);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.05);
+  --shadow-lg: 0 24px 60px -20px rgba(0,0,0,0.60), 0 0 0 1px rgba(255,255,255,0.06);
+}
+
+/* Body-level base that every dashboard page inherits */
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection { background: var(--accent); color: #fff; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* mond- prefixed keyframes referenced across the prototype's pending/live states */
+@keyframes mond-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes mond-spin { to { transform: rotate(360deg); } }
