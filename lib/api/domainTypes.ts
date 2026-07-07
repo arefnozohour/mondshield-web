@@ -12,7 +12,10 @@ export type CompensationRequestStatus =
   | "UnderReview"
   | "Approved"
   | "Rejected"
-  | "Paid";
+  | "Paid"
+  // Claimed by the payout job and committed before the irreversible MT5 credit. A request stuck
+  // here means the job died mid-flight; it needs manual reconciliation (confirm-paid / reset-approved).
+  | "Paying";
 
 export type ProfitWithdrawalStatus = "Requested" | "Completed";
 

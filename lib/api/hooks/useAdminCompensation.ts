@@ -5,6 +5,7 @@ import { apiClient } from "@/lib/api/generated/client";
 
 export const reviewQueueQueryKey = ["admin", "compensation-requests", "queue", "review"] as const;
 export const dueForPayoutQueryKey = ["admin", "compensation-requests", "queue", "due-for-payout"] as const;
+export const inFlightQueryKey = ["admin", "compensation-requests", "queue", "in-flight"] as const;
 export const capTrackersQueryKey = ["admin", "compensation-requests", "cap-trackers"] as const;
 export const compensationRequestQueryKey = (id: string) => ["admin", "compensation-requests", id] as const;
 export const adminAccountQueryKey = (accountId: string) => ["admin", "accounts", accountId] as const;
@@ -44,8 +45,69 @@ export function useRunPayoutJob() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: dueForPayoutQueryKey });
       queryClient.invalidateQueries({ queryKey: reviewQueueQueryKey });
+      queryClient.invalidateQueries({ queryKey: inFlightQueryKey });
       queryClient.invalidateQueries({ queryKey: capTrackersQueryKey });
     },
+  });
+}
+
+/**
+ * Requests stuck in `Paying` — claimed by a payout run that then died before confirming `Paid`.
+ * The MT5 credit may or may not have landed; each needs manual reconciliation.
+ */
+export function useInFlightPayouts() {
+  return useQuery({
+    queryKey: inFlightQueryKey,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/admin/compensation-requests/queue/in-flight");
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+function useInvalidateAfterReconcile() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: inFlightQueryKey });
+    queryClient.invalidateQueries({ queryKey: dueForPayoutQueryKey });
+    queryClient.invalidateQueries({ queryKey: capTrackersQueryKey });
+  };
+}
+
+/**
+ * Reconcile a stuck `Paying` request after verifying in MT5 that its credit LANDED: completes the
+ * payout (ledger, down-transition, cap, `Paid`) without re-crediting MT5.
+ */
+export function useConfirmStuckPayout() {
+  const invalidate = useInvalidateAfterReconcile();
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { error } = await apiClient.POST(
+        "/api/admin/compensation-requests/{requestId}/reconcile/confirm-paid",
+        { params: { path: { requestId } } }
+      );
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/**
+ * Reconcile a stuck `Paying` request after verifying in MT5 that its credit did NOT land: reverts it
+ * to `Approved` so the next payout run credits it cleanly.
+ */
+export function useResetStuckPayout() {
+  const invalidate = useInvalidateAfterReconcile();
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { error } = await apiClient.POST(
+        "/api/admin/compensation-requests/{requestId}/reconcile/reset-approved",
+        { params: { path: { requestId } } }
+      );
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
   });
 }
 

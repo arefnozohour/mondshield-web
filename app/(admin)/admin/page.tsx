@@ -2,14 +2,21 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { UserCheck, Rocket, TrendingUp, ShieldCheck, Wallet, CalendarClock, Play } from "lucide-react";
+import { UserCheck, Rocket, TrendingUp, ShieldCheck, Wallet, CalendarClock, Play, AlertTriangle } from "lucide-react";
 import {
   useOnboardingQueue,
   useApproveKyc,
   useProvisionMt5,
   useActivateAccount,
 } from "@/lib/api/hooks/useAdminAccounts";
-import { useReviewQueue, useDueForPayout, useRunPayoutJob } from "@/lib/api/hooks/useAdminCompensation";
+import {
+  useReviewQueue,
+  useDueForPayout,
+  useRunPayoutJob,
+  useInFlightPayouts,
+  useConfirmStuckPayout,
+  useResetStuckPayout,
+} from "@/lib/api/hooks/useAdminCompensation";
 import { usePendingWithdrawals, useCompleteWithdrawal } from "@/lib/api/hooks/useAdminWithdrawals";
 import { Card } from "@/components/ui/Card";
 import { KpiCard } from "@/components/ui/KpiCard";
@@ -29,12 +36,13 @@ type AccountResponse = components["schemas"]["AccountResponse"];
 type ProfitWithdrawalResponse = components["schemas"]["ProfitWithdrawalResponse"];
 type CompensationRequestResponse = components["schemas"]["CompensationRequestResponse"];
 
-const COMP_BADGE: Record<CompensationRequestStatus, "neutral" | "info"> = {
+const COMP_BADGE: Record<CompensationRequestStatus, "neutral" | "info" | "warn"> = {
   Submitted: "neutral",
   UnderReview: "info",
   Approved: "info",
   Rejected: "info",
   Paid: "info",
+  Paying: "warn",
 };
 
 export default function AdminWorklistPage() {
@@ -42,6 +50,7 @@ export default function AdminWorklistPage() {
   const { data: compRequests, isLoading: compLoading } = useReviewQueue();
   const { data: withdrawals, isLoading: wdLoading } = usePendingWithdrawals();
   const { data: dueForPayout, isLoading: dueLoading } = useDueForPayout();
+  const { data: inFlight, isLoading: inFlightLoading } = useInFlightPayouts();
   const runPayoutJob = useRunPayoutJob();
   const { notify } = useToast();
 
@@ -66,6 +75,7 @@ export default function AdminWorklistPage() {
     { label: "Awaiting activation", count: provisioned.length, icon: TrendingUp },
     { label: "Compensation review", count: compRequests?.length ?? 0, icon: ShieldCheck },
     { label: "Due for payout", count: dueForPayout?.length ?? 0, icon: CalendarClock },
+    { label: "Stuck payouts", count: inFlight?.length ?? 0, icon: AlertTriangle },
     { label: "Withdrawals pending", count: withdrawals?.length ?? 0, icon: Wallet },
   ];
 
@@ -179,6 +189,47 @@ export default function AdminWorklistPage() {
       </section>
 
       <section>
+        <div className="mb-3">
+          <h2 className="font-display text-base font-semibold text-fg">Stuck payouts — needs reconciliation</h2>
+          <p className="text-xs text-fg-muted mt-0.5">
+            A payout run claimed these but died before confirming. The MT5 credit may or may not have
+            landed — check MT5 deal history (match the deal comment to the ticket id), then confirm
+            paid or reset to approved. They are never auto-retried.
+          </p>
+        </div>
+        {inFlightLoading ? (
+          <Skeleton height={100} className="rounded-lg" />
+        ) : (
+          <Table<CompensationRequestResponse>
+            columns={[
+              { key: "id", header: "Ticket", render: (r) => <span className="font-mono text-xs text-fg-soft">{r.id!.slice(0, 8).toUpperCase()}</span> },
+              { key: "account", header: "Account", render: (r) => <span className="font-mono text-xs text-fg-soft">{r.accountId!.slice(0, 8).toUpperCase()}</span> },
+              { key: "stage", header: "Stage", render: (r) => STAGE_CONFIG[r.stageAtRequest as StageLevel]?.name ?? r.stageAtRequest },
+              { key: "payout", header: "Payout", align: "end", render: (r) => fmtMoney(r.cappedAmount ?? 0) },
+              { key: "status", header: "Status", render: (r) => <Badge variant={COMP_BADGE[r.status as CompensationRequestStatus] ?? "neutral"}>{r.status}</Badge> },
+              { key: "action", header: "", render: (r) => <ReconcilePayoutActions request={r} /> },
+            ]}
+            rows={inFlight ?? []}
+            rowKey={(r) => r.id!}
+            emptyState={<EmptyState icon={<AlertTriangle className="size-5 text-fg-muted" strokeWidth={1.8} />} title="No stuck payouts" description="Payouts that fail mid-flight will surface here for manual reconciliation." />}
+            renderMobileCard={(r) => (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs text-fg-soft">{r.id!.slice(0, 8).toUpperCase()}</span>
+                  <span className="font-mono text-sm text-fg">{fmtMoney(r.cappedAmount ?? 0)}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-fg-muted">
+                  <span>{STAGE_CONFIG[r.stageAtRequest as StageLevel]?.name ?? r.stageAtRequest}</span>
+                  <Badge variant={COMP_BADGE[r.status as CompensationRequestStatus] ?? "neutral"}>{r.status}</Badge>
+                </div>
+                <ReconcilePayoutActions request={r} />
+              </div>
+            )}
+          />
+        )}
+      </section>
+
+      <section>
         <h2 className="font-display text-base font-semibold text-fg mb-3">Withdrawals pending</h2>
         {wdLoading ? (
           <Skeleton height={140} className="rounded-lg" />
@@ -229,6 +280,41 @@ function CompleteWithdrawalButton({ withdrawalId }: { withdrawalId: string }) {
     >
       {complete.isPending ? "Completing…" : "Mark completed"}
     </Button>
+  );
+}
+
+function ReconcilePayoutActions({ request }: { request: CompensationRequestResponse }) {
+  const confirmPaid = useConfirmStuckPayout();
+  const resetApproved = useResetStuckPayout();
+  const { notify } = useToast();
+  const busy = confirmPaid.isPending || resetApproved.isPending;
+  const ticket = request.id!.slice(0, 8).toUpperCase();
+
+  const onConfirmPaid = () => {
+    if (!window.confirm(`Confirm ticket ${ticket} as PAID?\n\nOnly do this after verifying in MT5 that the ${fmtMoney(request.cappedAmount ?? 0)} credit actually landed. This records the payout without crediting MT5 again.`)) return;
+    confirmPaid.mutate(request.id!, {
+      onSuccess: () => notify(`Ticket ${ticket} confirmed paid`, "success"),
+      onError: () => notify("Couldn't confirm this payout", "danger"),
+    });
+  };
+
+  const onResetApproved = () => {
+    if (!window.confirm(`Reset ticket ${ticket} to APPROVED?\n\nOnly do this after verifying in MT5 that the credit did NOT land. The next payout run will credit it. Resetting a request whose credit already landed causes a DOUBLE payment.`)) return;
+    resetApproved.mutate(request.id!, {
+      onSuccess: () => notify(`Ticket ${ticket} reset to approved`, "success"),
+      onError: () => notify("Couldn't reset this payout", "danger"),
+    });
+  };
+
+  return (
+    <div className="flex items-center gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
+      <Button type="button" size="sm" variant="accent" disabled={busy} onClick={onConfirmPaid}>
+        {confirmPaid.isPending ? "Confirming…" : "Confirm paid"}
+      </Button>
+      <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onResetApproved}>
+        {resetApproved.isPending ? "Resetting…" : "Reset to approved"}
+      </Button>
+    </div>
   );
 }
 
