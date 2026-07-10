@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/Card";
 import { PulseDot } from "@/components/ui/PulseDot";
-import { decimalFade, fmtMoney } from "@/lib/format";
+import { decimalFade, fmtMoney, fmtRelative } from "@/lib/format";
 
 export interface BalanceComposition {
   insuredCapital: number;
@@ -25,11 +25,19 @@ const BUCKETS: {
 export function BalanceCompositionCard({
   composition,
   mt5Login,
+  mt5Balance,
+  lastTradeSyncAtUtc,
 }: {
   composition: BalanceComposition;
   mt5Login?: number | null;
+  mt5Balance?: number | null;
+  lastTradeSyncAtUtc?: string | null;
 }) {
   const total = decimalFade(composition.total);
+  // Drift = the MT5 balance we last read minus what our ledger believes the account holds.
+  // Non-zero drift means an out-of-band change (or a capital-eroding loss the model leaves to
+  // the compensation flow) — worth flagging.
+  const drift = mt5Balance != null ? mt5Balance - composition.total : null;
 
   return (
     <Card>
@@ -78,6 +86,23 @@ export function BalanceCompositionCard({
           );
         })}
       </div>
+
+      {mt5Balance != null && (
+        <div className="mt-3.5 pt-3 border-t border-line flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-fg-muted">
+            MT5 balance <span className="font-mono text-fg-soft">{fmtMoney(mt5Balance)}</span>
+            {lastTradeSyncAtUtc && <> · synced {fmtRelative(lastTradeSyncAtUtc)}</>}
+          </span>
+          {drift != null && Math.abs(drift) >= 0.01 && (
+            <span
+              className={drift < 0 ? "text-warn font-mono" : "text-fg-muted font-mono"}
+              title="MT5 balance minus our ledger total"
+            >
+              drift {fmtMoney(drift)}
+            </span>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

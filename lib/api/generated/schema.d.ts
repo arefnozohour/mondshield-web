@@ -48,6 +48,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/me/mt5": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Mt5AccountInfoResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/accounts/me/activity": {
         parameters: {
             query?: never;
@@ -117,6 +161,52 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["AccountResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{accountId}/mt5": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Mt5AccountInfoResponse"];
                     };
                 };
                 /** @description Not Found */
@@ -213,6 +303,52 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{accountId}/reconcile-mt5": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Mt5ReconciliationResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -527,6 +663,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/compensation-requests/queue/in-flight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CompensationRequestResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/compensation-requests/cap-trackers": {
         parameters: {
             query?: never;
@@ -706,76 +877,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/compensation-requests/run-payout-job": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RunPayoutJobResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/compensation-requests/queue/in-flight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CompensationRequestResponse"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/compensation-requests/{requestId}/reconcile/confirm-paid": {
         parameters: {
             query?: never;
@@ -854,6 +955,41 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/compensation-requests/run-payout-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RunPayoutJobResponse"];
                     };
                 };
             };
@@ -999,6 +1135,141 @@ export interface paths {
                 cookie?: never;
             };
             requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mt5/balance-operations/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Mt5BalanceOperationResponse"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mt5/balance-operations/{id}/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ClassifyBalanceOperationRequest"];
+                    "text/json": components["schemas"]["ClassifyBalanceOperationRequest"];
+                    "application/*+json": components["schemas"]["ClassifyBalanceOperationRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mt5/balance-operations/{id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["IgnoreBalanceOperationRequest"];
+                    "text/json": components["schemas"]["IgnoreBalanceOperationRequest"];
+                    "application/*+json": components["schemas"]["IgnoreBalanceOperationRequest"];
+                };
+            };
             responses: {
                 /** @description No Content */
                 204: {
@@ -1510,6 +1781,10 @@ export interface components {
             /** Format: date-time */
             createdAtUtc?: string;
             composition?: components["schemas"]["BalanceCompositionResponse"];
+            /** Format: double */
+            lastMt5Balance?: number | null;
+            /** Format: date-time */
+            lastTradeSyncAtUtc?: string | null;
             email?: string | null;
             fullName?: string | null;
         };
@@ -1557,6 +1832,8 @@ export interface components {
             /** Format: double */
             total?: number;
         };
+        /** @enum {string} */
+        BalanceOperationBucket: "InsuredCapital" | "Compensation" | "Profit";
         CapTrackerResponse: {
             /** Format: uuid */
             userId?: string;
@@ -1566,6 +1843,10 @@ export interface components {
             remainingCap?: number;
             /** Format: date-time */
             updatedAtUtc?: string;
+        };
+        ClassifyBalanceOperationRequest: {
+            bucket?: components["schemas"]["BalanceOperationBucket"];
+            note?: string | null;
         };
         CompensationRequestResponse: {
             /** Format: uuid */
@@ -1594,6 +1875,9 @@ export interface components {
         ErrorResponse: {
             errors?: string[] | null;
         };
+        IgnoreBalanceOperationRequest: {
+            note?: string | null;
+        };
         LevelUpResponse: {
             currentStage?: string | null;
         };
@@ -1601,6 +1885,34 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+        };
+        Mt5AccountInfoResponse: {
+            /** Format: int64 */
+            mt5Login?: number | null;
+            server?: string | null;
+            mainPassword?: string | null;
+            investorPassword?: string | null;
+            isProvisioned?: boolean;
+        };
+        Mt5BalanceOperationResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            accountId?: string;
+            /** Format: int64 */
+            mt5Login?: number;
+            /** Format: int64 */
+            dealId?: number;
+            /** Format: double */
+            amount?: number;
+            comment?: string | null;
+            /** Format: date-time */
+            occurredAtUtc?: string;
+            /** Format: date-time */
+            observedAtUtc?: string;
+            status?: string | null;
+            ownerEmail?: string | null;
+            ownerFullName?: string | null;
         };
         Mt5ConnectionStatus: {
             connected?: boolean;
@@ -1612,6 +1924,26 @@ export interface components {
             mt5Login?: number;
             mainPassword?: string | null;
             investorPassword?: string | null;
+        };
+        Mt5ReconciliationResult: {
+            /** Format: int32 */
+            tradesApplied?: number;
+            /** Format: double */
+            profitApplied?: number;
+            /** Format: double */
+            commissionApplied?: number;
+            /** Format: double */
+            mt5Balance?: number;
+            /** Format: double */
+            ledgerTotal?: number;
+            /** Format: double */
+            drift?: number;
+            /** Format: int32 */
+            balanceOpsObserved?: number;
+            /** Format: int32 */
+            balanceOpsPendingReview?: number;
+            /** Format: date-time */
+            syncedAtUtc?: string;
         };
         ProblemDetails: {
             type?: string | null;

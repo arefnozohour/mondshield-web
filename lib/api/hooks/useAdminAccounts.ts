@@ -7,6 +7,8 @@ import { adminAccountQueryKey } from "./useAdminCompensation";
 export const onboardingQueueQueryKey = ["admin", "accounts", "queue", "onboarding"] as const;
 export const adminAccountActivityQueryKey = (accountId: string) =>
   ["admin", "accounts", accountId, "activity"] as const;
+export const adminAccountMt5QueryKey = (accountId: string) =>
+  ["admin", "accounts", accountId, "mt5"] as const;
 
 export function useOnboardingQueue() {
   return useQuery({
@@ -31,6 +33,23 @@ export function useAdminAccountActivity(accountId: string | undefined) {
       return data;
     },
     enabled: !!accountId,
+  });
+}
+
+/** A trader's provisioned MT5 credentials — login, server, main + investor passwords
+ * (GET /api/admin/accounts/{id}/mt5). Sensitive; only fetched on explicit reveal. */
+export function useAdminAccountMt5(accountId: string | undefined, options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: adminAccountMt5QueryKey(accountId ?? ""),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/admin/accounts/{accountId}/mt5", {
+        params: { path: { accountId: accountId! } },
+      });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!accountId && (options?.enabled ?? true),
+    staleTime: 60_000,
   });
 }
 
@@ -81,6 +100,25 @@ export function useActivateAccount(accountId: string) {
       if (error) throw error;
     },
     onSuccess: invalidate,
+  });
+}
+
+/** Force an immediate MT5 reconciliation for one account — pulls trade history, books profit +
+ * commission, refreshes the MT5 balance (POST /api/admin/accounts/{id}/reconcile-mt5). */
+export function useReconcileMt5(accountId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await apiClient.POST("/api/admin/accounts/{accountId}/reconcile-mt5", {
+        params: { path: { accountId } },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminAccountQueryKey(accountId) });
+      queryClient.invalidateQueries({ queryKey: adminAccountActivityQueryKey(accountId) });
+    },
   });
 }
 

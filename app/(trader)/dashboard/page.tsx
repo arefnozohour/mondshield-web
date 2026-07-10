@@ -46,7 +46,12 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-[18px]">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[18px]">
-        <BalanceCompositionCard composition={composition} mt5Login={account.mt5Login} />
+        <BalanceCompositionCard
+          composition={composition}
+          mt5Login={account.mt5Login}
+          mt5Balance={account.lastMt5Balance}
+          lastTradeSyncAtUtc={account.lastTradeSyncAtUtc}
+        />
 
         <div className="flex flex-col gap-[18px]">
           <div className="grid grid-cols-2 gap-3.5">

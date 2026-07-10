@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { UserCheck, Rocket, TrendingUp, ShieldCheck, Wallet, CalendarClock, Play, AlertTriangle } from "lucide-react";
+import { UserCheck, Rocket, TrendingUp, ShieldCheck, Wallet, CalendarClock, Play, AlertTriangle, ArrowLeftRight } from "lucide-react";
 import {
   useOnboardingQueue,
   useApproveKyc,
@@ -18,23 +18,38 @@ import {
   useResetStuckPayout,
 } from "@/lib/api/hooks/useAdminCompensation";
 import { usePendingWithdrawals, useCompleteWithdrawal } from "@/lib/api/hooks/useAdminWithdrawals";
+import {
+  usePendingBalanceOperations,
+  useClassifyBalanceOperation,
+  useIgnoreBalanceOperation,
+} from "@/lib/api/hooks/useAdminBalanceOperations";
 import { Card } from "@/components/ui/Card";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { Table } from "@/components/ui/Table";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { STAGE_CONFIG } from "@/lib/stages/stageConfig";
 import type { StageLevel, AccountStatus, CompensationRequestStatus } from "@/lib/api/domainTypes";
-import { fmtMoney, fmtDate } from "@/lib/format";
+import { fmtMoney, fmtMoneySigned, fmtDate } from "@/lib/format";
+import { apiErrorMessage } from "@/lib/api/errors";
 import type { components } from "@/lib/api/generated/schema";
 
 type AccountResponse = components["schemas"]["AccountResponse"];
 type ProfitWithdrawalResponse = components["schemas"]["ProfitWithdrawalResponse"];
 type CompensationRequestResponse = components["schemas"]["CompensationRequestResponse"];
+type Mt5BalanceOperationResponse = components["schemas"]["Mt5BalanceOperationResponse"];
+type BalanceOperationBucket = components["schemas"]["BalanceOperationBucket"];
+
+const BUCKET_OPTIONS: { value: BalanceOperationBucket; label: string; hint: string }[] = [
+  { value: "InsuredCapital", label: "Insured capital", hint: "Qualifying insured deposit (the $2,000 kind)" },
+  { value: "Compensation", label: "Compensation", hint: "Broker-paid compensation money (not insured)" },
+  { value: "Profit", label: "Profit", hint: "Tradable profit" },
+];
 
 const COMP_BADGE: Record<CompensationRequestStatus, "neutral" | "info" | "warn"> = {
   Submitted: "neutral",
@@ -49,6 +64,7 @@ export default function AdminWorklistPage() {
   const { data: accounts, isLoading: accountsLoading } = useOnboardingQueue();
   const { data: compRequests, isLoading: compLoading } = useReviewQueue();
   const { data: withdrawals, isLoading: wdLoading } = usePendingWithdrawals();
+  const { data: balanceOps, isLoading: balanceOpsLoading } = usePendingBalanceOperations();
   const { data: dueForPayout, isLoading: dueLoading } = useDueForPayout();
   const { data: inFlight, isLoading: inFlightLoading } = useInFlightPayouts();
   const runPayoutJob = useRunPayoutJob();
@@ -76,6 +92,7 @@ export default function AdminWorklistPage() {
     { label: "Compensation review", count: compRequests?.length ?? 0, icon: ShieldCheck },
     { label: "Due for payout", count: dueForPayout?.length ?? 0, icon: CalendarClock },
     { label: "Stuck payouts", count: inFlight?.length ?? 0, icon: AlertTriangle },
+    { label: "Balance ops review", count: balanceOps?.length ?? 0, icon: ArrowLeftRight },
     { label: "Withdrawals pending", count: withdrawals?.length ?? 0, icon: Wallet },
   ];
 
@@ -230,6 +247,74 @@ export default function AdminWorklistPage() {
       </section>
 
       <section>
+        <div className="mb-3">
+          <h2 className="font-display text-base font-semibold text-fg">Pending balance operations</h2>
+          <p className="text-xs text-fg-muted mt-0.5">
+            External MT5 deposits and withdrawals the reconciler captured that need a human decision.
+            Classify an incoming deposit into its bucket, or ignore withdrawals and non-coverage
+            movements. The initial activation deposit is already booked at onboarding — ignore it,
+            don&apos;t classify.
+          </p>
+        </div>
+        {balanceOpsLoading ? (
+          <Skeleton height={140} className="rounded-lg" />
+        ) : (
+          <Table<Mt5BalanceOperationResponse>
+            columns={[
+              {
+                key: "owner",
+                header: "Owner",
+                render: (op) => (
+                  <div className="flex flex-col leading-tight min-w-0">
+                    <span className="text-sm font-medium text-fg truncate">
+                      {op.ownerFullName?.trim() || op.accountId!.slice(0, 8).toUpperCase()}
+                    </span>
+                    {op.ownerEmail && <span className="text-[11px] text-fg-muted truncate">{op.ownerEmail}</span>}
+                  </div>
+                ),
+              },
+              { key: "login", header: "MT5 login", render: (op) => <span className="font-mono text-xs text-fg-soft">{op.mt5Login}</span> },
+              {
+                key: "amount",
+                header: "Amount",
+                align: "end",
+                render: (op) => <SignedAmount amount={op.amount ?? 0} />,
+              },
+              {
+                key: "comment",
+                header: "Comment",
+                render: (op) => <span className="text-[13px] text-fg-soft">{op.comment?.trim() || "—"}</span>,
+              },
+              { key: "occurred", header: "Occurred", render: (op) => (op.occurredAtUtc ? fmtDate(op.occurredAtUtc) : "—") },
+              { key: "action", header: "", render: (op) => <BalanceOpActions op={op} /> },
+            ]}
+            rows={balanceOps ?? []}
+            rowKey={(op) => op.id!}
+            emptyState={<EmptyState icon={<ArrowLeftRight className="size-5 text-fg-muted" strokeWidth={1.8} />} title="Nothing to reconcile" description="External MT5 deposits and withdrawals awaiting a decision will surface here." />}
+            renderMobileCard={(op) => (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col leading-tight min-w-0">
+                    <span className="text-sm font-medium text-fg truncate">
+                      {op.ownerFullName?.trim() || op.accountId!.slice(0, 8).toUpperCase()}
+                    </span>
+                    {op.ownerEmail && <span className="text-[11px] text-fg-muted truncate">{op.ownerEmail}</span>}
+                  </div>
+                  <SignedAmount amount={op.amount ?? 0} />
+                </div>
+                <div className="flex items-center justify-between text-xs text-fg-muted">
+                  <span className="font-mono">MT5 · {op.mt5Login}</span>
+                  <span>{op.occurredAtUtc ? fmtDate(op.occurredAtUtc) : "—"}</span>
+                </div>
+                {op.comment?.trim() && <p className="text-[13px] text-fg-soft">{op.comment}</p>}
+                <BalanceOpActions op={op} />
+              </div>
+            )}
+          />
+        )}
+      </section>
+
+      <section>
         <h2 className="font-display text-base font-semibold text-fg mb-3">Withdrawals pending</h2>
         {wdLoading ? (
           <Skeleton height={140} className="rounded-lg" />
@@ -280,6 +365,124 @@ function CompleteWithdrawalButton({ withdrawalId }: { withdrawalId: string }) {
     >
       {complete.isPending ? "Completing…" : "Mark completed"}
     </Button>
+  );
+}
+
+function SignedAmount({ amount }: { amount: number }) {
+  const isDeposit = amount > 0;
+  return (
+    <span className={`font-mono tabular-nums font-semibold ${isDeposit ? "text-bull" : "text-bear"}`}>
+      {fmtMoneySigned(amount)}
+    </span>
+  );
+}
+
+function BalanceOpActions({ op }: { op: Mt5BalanceOperationResponse }) {
+  const [mode, setMode] = useState<"idle" | "classify" | "ignore">("idle");
+  const [bucket, setBucket] = useState<BalanceOperationBucket | "">("");
+  const [note, setNote] = useState("");
+  const classify = useClassifyBalanceOperation();
+  const ignore = useIgnoreBalanceOperation();
+  const { notify } = useToast();
+
+  // Backend rejects classifying a negative (outgoing) op, so only offer Ignore for those.
+  const isDeposit = (op.amount ?? 0) > 0;
+  const busy = classify.isPending || ignore.isPending;
+
+  const reset = () => {
+    setMode("idle");
+    setBucket("");
+    setNote("");
+  };
+
+  const onClassify = () => {
+    if (!bucket) return;
+    classify.mutate(
+      { id: op.id!, accountId: op.accountId, bucket, note: note.trim() || undefined },
+      {
+        onSuccess: () => {
+          notify("Balance operation classified", "success");
+          reset();
+        },
+        onError: (err) => notify(apiErrorMessage(err, "Couldn't classify this operation"), "danger"),
+      }
+    );
+  };
+
+  const onIgnore = () => {
+    ignore.mutate(
+      { id: op.id!, accountId: op.accountId, note: note.trim() || undefined },
+      {
+        onSuccess: () => {
+          notify("Balance operation ignored", "success");
+          reset();
+        },
+        onError: (err) => notify(apiErrorMessage(err, "Couldn't ignore this operation"), "danger"),
+      }
+    );
+  };
+
+  if (mode === "idle") {
+    return (
+      <div className="flex items-center gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="accent"
+          disabled={!isDeposit}
+          title={isDeposit ? undefined : "Withdrawals can only be ignored"}
+          onClick={() => setMode("classify")}
+        >
+          Classify
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setMode("ignore")}>
+          Ignore
+        </Button>
+      </div>
+    );
+  }
+
+  if (mode === "classify") {
+    return (
+      <div className="flex flex-col gap-2.5 items-stretch min-w-[240px]" onClick={(e) => e.stopPropagation()}>
+        <Select value={bucket} onChange={(e) => setBucket(e.target.value as BalanceOperationBucket)}>
+          <option value="" disabled>
+            Select bucket…
+          </option>
+          {BUCKET_OPTIONS.map((b) => (
+            <option key={b.value} value={b.value}>
+              {b.label} — {b.hint}
+            </option>
+          ))}
+        </Select>
+        <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <p className="text-[11px] text-fg-muted">
+          Activation deposit already booked at onboarding? Ignore it instead of classifying.
+        </p>
+        <div className="flex items-center gap-2 justify-end">
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={reset}>
+            Cancel
+          </Button>
+          <Button type="button" size="sm" variant="accent" disabled={busy || !bucket} onClick={onClassify}>
+            {classify.isPending ? "Classifying…" : "Confirm"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5 items-stretch min-w-[240px]" onClick={(e) => e.stopPropagation()}>
+      <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className="flex items-center gap-2 justify-end">
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={reset}>
+          Cancel
+        </Button>
+        <Button type="button" size="sm" variant="accent" disabled={busy} onClick={onIgnore}>
+          {ignore.isPending ? "Ignoring…" : "Confirm ignore"}
+        </Button>
+      </div>
+    </div>
   );
 }
 

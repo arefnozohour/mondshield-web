@@ -11,6 +11,18 @@ export function fmtMoney(amount: number, currency = "USD"): string {
   }).format(amount);
 }
 
+/** Signed currency — leading + / - always shown. Used where the sign carries meaning, e.g. an
+ * MT5 balance op (deposit vs. withdrawal). */
+export function fmtMoneySigned(amount: number, currency = "USD"): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: "exceptZero",
+  }).format(amount);
+}
+
 export function fmtPercent(value: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "percent",

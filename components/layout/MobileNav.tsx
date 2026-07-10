@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, ShieldCheck, Wallet, Clock, Rocket, Inbox } from "lucide-react";
+import { LayoutGrid, ShieldCheck, Wallet, Clock, Rocket, Inbox, Server } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 interface NavItem {
@@ -15,6 +15,7 @@ const TRADER_NAV: NavItem[] = [
   { href: "/dashboard", short: "Home", icon: LayoutGrid },
   { href: "/compensation", short: "Claim", icon: ShieldCheck },
   { href: "/withdraw", short: "Withdraw", icon: Wallet },
+  { href: "/mt5", short: "MT5", icon: Server },
   { href: "/history", short: "History", icon: Clock },
   { href: "/onboarding", short: "Setup", icon: Rocket },
 ];

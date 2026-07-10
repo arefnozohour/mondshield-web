@@ -1,16 +1,17 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Server, Eye, RefreshCw } from "lucide-react";
 import { useAdminAccount, useReviewQueue } from "@/lib/api/hooks/useAdminCompensation";
-import { useAdminAccountActivity, useLevelUp } from "@/lib/api/hooks/useAdminAccounts";
+import { useAdminAccountActivity, useAdminAccountMt5, useLevelUp, useReconcileMt5 } from "@/lib/api/hooks/useAdminAccounts";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { TraderIdentityCard } from "@/components/domain/TraderIdentityCard";
 import { BalanceCompositionCard } from "@/components/domain/BalanceCompositionCard";
+import { Mt5CredentialsCard } from "@/components/domain/Mt5CredentialsCard";
 import { ActivityFeed } from "@/components/domain/ActivityFeed";
 import { useToast } from "@/components/ui/ToastProvider";
 import { STAGE_CONFIG, STAGE_ORDER, stageIndex } from "@/lib/stages/stageConfig";
@@ -51,8 +52,15 @@ export default function AdminAccountDetailPage({ params }: { params: Promise<{ i
             stage={stage}
             mt5Login={account.mt5Login}
           />
-          <BalanceCompositionCard composition={composition} mt5Login={account.mt5Login} />
+          <BalanceCompositionCard
+            composition={composition}
+            mt5Login={account.mt5Login}
+            mt5Balance={account.lastMt5Balance}
+            lastTradeSyncAtUtc={account.lastTradeSyncAtUtc}
+          />
+          {account.status === "Active" && <Mt5SyncCard accountId={id} />}
           {account.status === "Active" && stage && <StageControlCard accountId={id} stage={stage} />}
+          <AdminMt5Card accountId={id} mt5Login={account.mt5Login} />
         </div>
 
         <div className="flex flex-col gap-[18px]">
@@ -98,6 +106,87 @@ export default function AdminAccountDetailPage({ params }: { params: Promise<{ i
       </div>
     </div>
   );
+}
+
+// On-demand MT5 reconciliation: pulls trade history, books profit + commission into the ledger,
+// and refreshes the MT5 balance. The hourly job does the same for every active account.
+function Mt5SyncCard({ accountId }: { accountId: string }) {
+  const reconcile = useReconcileMt5(accountId);
+  const { notify } = useToast();
+
+  const onSync = () => {
+    reconcile.mutate(undefined, {
+      onSuccess: (data) => {
+        if (!data) {
+          notify("MT5 reconciled", "success");
+          return;
+        }
+        const pending = data.balanceOpsPendingReview ?? 0;
+        const parts = [
+          `Synced ${data.tradesApplied ?? 0} trade(s)`,
+          `profit ${fmtMoney(data.profitApplied ?? 0)}`,
+          `drift ${fmtMoney(data.drift ?? 0)}`,
+          `${data.balanceOpsObserved ?? 0} balance op(s), ${pending} pending review`,
+        ];
+        notify(
+          pending > 0 ? `${parts.join(" · ")} — resolve in the pending balance operations queue` : parts.join(" · "),
+          "success",
+        );
+      },
+      onError: () => notify("Couldn't reconcile this account with MT5", "danger"),
+    });
+  };
+
+  return (
+    <Card>
+      <span className="font-mono text-[11px] tracking-[.16em] uppercase text-fg-muted">MT5 reconciliation</span>
+      <div className="flex items-center justify-between gap-3 mt-3">
+        <p className="text-[13px] text-fg-soft">
+          Pull realized profit &amp; commission from MT5 and refresh the balance now.
+        </p>
+        <Button type="button" size="sm" variant="ghost" disabled={reconcile.isPending} onClick={onSync}>
+          <RefreshCw className={`size-3.5 ${reconcile.isPending ? "animate-spin" : ""}`} strokeWidth={2} />
+          {reconcile.isPending ? "Syncing…" : "Sync now"}
+        </Button>
+      </div>
+      <p className="text-[11px] text-fg-muted mt-2.5">
+        Runs automatically every hour; this triggers it immediately for this account.
+      </p>
+    </Card>
+  );
+}
+
+// MT5 credentials are sensitive, so they aren't fetched with the rest of the account view — the
+// admin has to explicitly reveal them, which is when the query actually runs.
+function AdminMt5Card({ accountId, mt5Login }: { accountId: string; mt5Login?: number | null }) {
+  const [revealed, setRevealed] = useState(false);
+  const { data, isLoading } = useAdminAccountMt5(accountId, { enabled: revealed });
+
+  if (!revealed) {
+    return (
+      <Card>
+        <span className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[.16em] uppercase text-fg-muted">
+          <Server className="size-3.5" strokeWidth={2} />
+          MT5 trading account
+        </span>
+        <div className="flex items-center justify-between gap-3 mt-3.5">
+          <p className="text-[13px] text-fg-soft">
+            {mt5Login != null
+              ? "Login and passwords are hidden. Reveal them for support or handoff."
+              : "No MT5 account provisioned yet."}
+          </p>
+          {mt5Login != null && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => setRevealed(true)}>
+              <Eye className="size-3.5" strokeWidth={2} />
+              Reveal
+            </Button>
+          )}
+        </div>
+      </Card>
+    );
+  }
+
+  return <Mt5CredentialsCard data={data} isLoading={isLoading} />;
 }
 
 function StageControlCard({ accountId, stage }: { accountId: string; stage: StageLevel }) {

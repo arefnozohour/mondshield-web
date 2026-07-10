@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 
 export const accountQueryKey = ["account", "me"] as const;
 export const myActivityQueryKey = ["account", "me", "activity"] as const;
+export const myMt5QueryKey = ["account", "me", "mt5"] as const;
 
 export function useAccount(options?: { pollWhilePending?: boolean }) {
   const { isAuthenticated } = useAuth();
@@ -23,6 +24,22 @@ export function useAccount(options?: { pollWhilePending?: boolean }) {
     refetchInterval: options?.pollWhilePending
       ? (query) => (query.state.data?.status === "Active" ? false : 8000)
       : false,
+  });
+}
+
+/** The caller's own MT5 trading-account credentials — login, server, and generated main +
+ * investor passwords (GET /api/accounts/me/mt5). Sensitive; only fetched when explicitly needed. */
+export function useMyMt5(options?: { enabled?: boolean }) {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: myMt5QueryKey,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/accounts/me/mt5");
+      if (error) throw error;
+      return data;
+    },
+    enabled: isAuthenticated && (options?.enabled ?? true),
+    staleTime: 60_000,
   });
 }
 
